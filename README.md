@@ -1,5 +1,7 @@
 # SentinelSOC
 
+[![CI](https://github.com/HannanAli1/sentinelsoc/actions/workflows/ci.yml/badge.svg)](https://github.com/HannanAli1/sentinelsoc/actions/workflows/ci.yml)
+
 **SentinelSOC** is a lightweight Security Operations Center (SOC) dashboard for real-time authentication and network log monitoring. It ingests structured security events through a FastAPI backend, scores them with an **Isolation Forest** anomaly detection engine (`scikit-learn`), persists alerts in SQLite (or PostgreSQL via SQLAlchemy), and streams live alerts over WebSockets to a React + TypeScript + Tailwind CSS dashboard.
 
 ---
