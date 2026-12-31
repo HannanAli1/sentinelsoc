@@ -1,7 +1,8 @@
 from __future__ import annotations
 
 import math
-from typing import Sequence
+from datetime import datetime, timezone
+from typing import Literal, Sequence
 
 import numpy as np
 from sklearn.ensemble import IsolationForest
@@ -59,31 +60,82 @@ def explain_event(event: LogEventIn) -> list[str]:
 class AnomalyDetector:
     """Isolation Forest anomaly detector paired with explainable SOC severity mapping."""
 
-    def __init__(self, contamination: float = 0.02, random_state: int = 42) -> None:
+    def __init__(
+        self,
+        contamination: float = 0.02,
+        n_estimators: int = 150,
+        random_state: int = 42,
+    ) -> None:
         self.contamination = contamination
+        self.n_estimators = n_estimators
         self.random_state = random_state
         self.scaler = StandardScaler()
-        self.model = IsolationForest(
-            n_estimators=150,
-            contamination=contamination,
-            random_state=random_state,
-        )
+        self.model = self._build_model()
         self.is_trained = False
+        self.trained_at: datetime | None = None
+        self.training_samples: int = 0
+        self.training_source: Literal["untrained", "default_baseline", "ingested_logs"] = "untrained"
 
-    def fit(self, events: Sequence[LogEventIn]) -> None:
+    def _build_model(self) -> IsolationForest:
+        return IsolationForest(
+            n_estimators=self.n_estimators,
+            contamination=self.contamination,
+            random_state=self.random_state,
+        )
+
+    def fit(
+        self,
+        events: Sequence[LogEventIn],
+        source: Literal["default_baseline", "ingested_logs"] = "default_baseline",
+    ) -> None:
         if len(events) < 20:
             raise ValueError("Need at least 20 baseline events to fit AnomalyDetector")
         matrix = np.array([extract_features(ev) for ev in events], dtype=float)
+        self.scaler = StandardScaler()
         scaled = self.scaler.fit_transform(matrix)
+        self.model = self._build_model()
         self.model.fit(scaled)
         self.is_trained = True
+        self.trained_at = datetime.now(timezone.utc)
+        self.training_samples = len(events)
+        self.training_source = source
 
     def fit_default_baseline(self, n_samples: int = 500, seed: int = 42) -> None:
         import random
 
         rng = random.Random(seed)
         baseline = [generate_benign_event(rng=rng) for _ in range(n_samples)]
-        self.fit(baseline)
+        self.fit(baseline, source="default_baseline")
+
+    def configure(
+        self,
+        contamination: float | None = None,
+        n_estimators: int | None = None,
+        retrain_baseline: bool = True,
+    ) -> None:
+        if contamination is not None:
+            if not (0.001 <= contamination <= 0.5):
+                raise ValueError("contamination must be between 0.001 and 0.5")
+            self.contamination = contamination
+        if n_estimators is not None:
+            if not (50 <= n_estimators <= 500):
+                raise ValueError("n_estimators must be between 50 and 500")
+            self.n_estimators = n_estimators
+        if retrain_baseline:
+            self.fit_default_baseline(
+                n_samples=max(self.training_samples, 500),
+                seed=self.random_state,
+            )
+
+    def metadata(self) -> dict[str, object]:
+        return {
+            "contamination": self.contamination,
+            "n_estimators": self.n_estimators,
+            "is_trained": self.is_trained,
+            "trained_at": self.trained_at,
+            "training_samples": self.training_samples,
+            "training_source": self.training_source,
+        }
 
     def score(self, event: LogEventIn) -> DetectionResult:
         if not self.is_trained:

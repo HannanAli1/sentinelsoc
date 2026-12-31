@@ -18,6 +18,10 @@ from app.schemas import (
     AlertStatus,
     AlertStatusUpdate,
     DashboardStats,
+    ModelConfigOut,
+    ModelConfigUpdate,
+    ModelRetrainRequest,
+    ModelRetrainResponse,
     EventType,
     IngestBatchIn,
     IngestResponse,
@@ -27,7 +31,8 @@ from app.schemas import (
 )
 from app.ws import AlertConnectionManager
 
-detector = AnomalyDetector(contamination=0.02, random_state=42)
+default_contamination = float(os.getenv("DEFAULT_CONTAMINATION", "0.02"))
+detector = AnomalyDetector(contamination=default_contamination, random_state=42)
 ws_manager = AlertConnectionManager()
 
 
@@ -250,6 +255,85 @@ def get_stats(db: Session = Depends(get_db)) -> DashboardStats:
         anomaly_rate=anomaly_rate,
         by_severity=by_severity,
         by_status=by_status,
+    )
+
+
+@app.get("/api/model/config", response_model=ModelConfigOut)
+def get_model_config() -> ModelConfigOut:
+    return ModelConfigOut(**detector.metadata())
+
+
+@app.patch("/api/model/config", response_model=ModelConfigOut)
+def update_model_config(update: ModelConfigUpdate) -> ModelConfigOut:
+    if update.contamination is None and update.n_estimators is None:
+        raise HTTPException(status_code=400, detail="Provide contamination or n_estimators to update")
+    detector.configure(
+        contamination=update.contamination,
+        n_estimators=update.n_estimators,
+        retrain_baseline=True,
+    )
+    return ModelConfigOut(**detector.metadata())
+
+
+@app.post("/api/model/retrain", response_model=ModelRetrainResponse)
+def retrain_model(
+    req: ModelRetrainRequest,
+    db: Session = Depends(get_db),
+) -> ModelRetrainResponse:
+    if req.contamination is not None:
+        detector.contamination = req.contamination
+
+    if req.source == "ingested_logs":
+        rows = (
+            db.execute(
+                select(LogEventRecord)
+                .where(LogEventRecord.is_anomaly.is_(False))
+                .order_by(LogEventRecord.id.desc())
+                .limit(req.n_samples)
+            )
+            .scalars()
+            .all()
+        )
+        if len(rows) >= 20:
+            events = [
+                LogEventIn(
+                    timestamp=to_utc(r.timestamp),
+                    event_type=EventType(r.event_type),
+                    source_ip=r.source_ip,
+                    dest_ip=r.dest_ip,
+                    dest_port=r.dest_port,
+                    protocol=r.protocol,  # type: ignore[arg-type]
+                    username=r.username,
+                    action=r.action,
+                    status=r.status,  # type: ignore[arg-type]
+                    failed_attempts=r.failed_attempts,
+                    bytes_sent=r.bytes_sent,
+                    bytes_received=r.bytes_received,
+                    packets=r.packets,
+                    duration_ms=r.duration_ms,
+                    unique_ports_contacted=r.unique_ports_contacted,
+                    message=r.message,
+                )
+                for r in rows
+            ]
+            detector.fit(events, source="ingested_logs")
+            return ModelRetrainResponse(
+                **detector.metadata(),
+                message=f"Retrained Isolation Forest on {len(events)} ingested benign logs",
+            )
+        detector.fit_default_baseline(n_samples=req.n_samples, seed=detector.random_state)
+        return ModelRetrainResponse(
+            **detector.metadata(),
+            message=(
+                f"Only {len(rows)} benign logs stored (minimum 20 required); "
+                f"fell back to {req.n_samples} synthetic baseline events"
+            ),
+        )
+
+    detector.fit_default_baseline(n_samples=req.n_samples, seed=detector.random_state)
+    return ModelRetrainResponse(
+        **detector.metadata(),
+        message=f"Retrained Isolation Forest on {req.n_samples} synthetic baseline events",
     )
 
 

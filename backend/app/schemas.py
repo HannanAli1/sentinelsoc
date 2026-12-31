@@ -104,3 +104,27 @@ class DashboardStats(BaseModel):
     anomaly_rate: float
     by_severity: dict[str, int]
     by_status: dict[str, int]
+
+
+class ModelConfigOut(BaseModel):
+    contamination: float
+    n_estimators: int
+    is_trained: bool
+    trained_at: datetime | None = None
+    training_samples: int
+    training_source: Literal["untrained", "default_baseline", "ingested_logs"]
+
+
+class ModelConfigUpdate(BaseModel):
+    contamination: float | None = Field(default=None, ge=0.001, le=0.5)
+    n_estimators: int | None = Field(default=None, ge=50, le=500)
+
+
+class ModelRetrainRequest(BaseModel):
+    source: Literal["default_baseline", "ingested_logs"] = "default_baseline"
+    n_samples: int = Field(default=500, ge=50, le=5000)
+    contamination: float | None = Field(default=None, ge=0.001, le=0.5)
+
+
+class ModelRetrainResponse(ModelConfigOut):
+    message: str
