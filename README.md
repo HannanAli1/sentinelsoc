@@ -27,6 +27,7 @@ flowchart LR
 - **Live Alert Streaming**: Instant WebSocket broadcast (`/ws/alerts`) pushes newly flagged anomalies to connected SOC analysts.
 - **Built-in Traffic Simulator**: Trigger realistic benign traffic or simulated attack bursts (SSH brute force, port scans, data exfiltration, credential stuffing) directly from the UI or API (`POST /api/simulate`).
 - **Alert Triage Workflow**: Filter by severity or status and transition alerts between `open`, `acknowledged`, `resolved`, and `false_positive`.
+- **Analytics Charts**: Recharts timeline of events and alerts by severity over UTC time, with selectable ranges and event types, plus an alert severity distribution.
 - **Containerized Stack**: Ready to run locally or with Docker Compose.
 
 ---
@@ -35,7 +36,7 @@ flowchart LR
 
 - **Backend**: Python 3.11+, FastAPI, Uvicorn, SQLAlchemy 2.0, Pydantic v2, scikit-learn, NumPy
 - **Database**: SQLite (default, zero-config with WAL mode) — SQLAlchemy-ready for PostgreSQL
-- **Frontend**: React, TypeScript, Vite, Tailwind CSS
+- **Frontend**: React, TypeScript, Vite, Tailwind CSS, Recharts
 - **Testing**: pytest, httpx / FastAPI TestClient
 - **Deployment**: Docker & Docker Compose
 
@@ -106,7 +107,8 @@ The timeline ends by default at the latest stored event, because simulated event
 - [x] Isolation Forest anomaly detection engine with explainable reason tags & tests
 - [x] FastAPI ingestion API, SQLite persistence, and WebSocket alert streaming
 - [x] React + TypeScript + Tailwind SOC dashboard with live feed & triage controls
-- [ ] Time-series anomaly & severity charts (Recharts) and IP/host drill-down
+- [x] Time-series anomaly & severity charts (Recharts)
+- [ ] Log Explorer with IP/event-type search
 - [ ] Model retraining endpoint & configurable contamination threshold
 - [ ] PostgreSQL production profile & exported JSON/CSV incident reports
 - [ ] Dashboard screenshots & live deployed demo

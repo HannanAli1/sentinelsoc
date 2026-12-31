@@ -39,3 +39,22 @@ export interface WsAlertMessage {
   type: "alert.created" | "alert.updated";
   alert: Alert;
 }
+
+export interface TimelineBucket {
+  start: string;
+  events: number;
+  alerts: number;
+  auth_events: number;
+  network_events: number;
+  by_severity: Record<Severity, number>;
+}
+
+export interface TimelineStats {
+  bucket_minutes: number;
+  start: string;
+  end: string;
+  total_events: number;
+  total_alerts: number;
+  by_severity: Record<Severity, number>;
+  buckets: TimelineBucket[];
+}

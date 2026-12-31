@@ -15,6 +15,7 @@ import {
   triggerSimulation,
   updateAlertStatus,
 } from "./api";
+import AnalyticsCharts from "./AnalyticsCharts";
 import type {
   Alert,
   AlertStatus,
@@ -47,6 +48,7 @@ export default function App() {
   const [wsConnected, setWsConnected] = useState(false);
   const [simulating, setSimulating] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [refreshKey, setRefreshKey] = useState(0);
 
   const loadData = useCallback(async () => {
     try {
@@ -56,6 +58,7 @@ export default function App() {
       ]);
       setStats(nextStats);
       setAlerts(nextAlerts);
+      setRefreshKey((key) => key + 1);
       setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to reach SentinelSOC API");
@@ -219,6 +222,8 @@ export default function App() {
             icon={<ShieldCheck className="h-4 w-4 text-emerald-400" />}
           />
         </section>
+
+        <AnalyticsCharts stats={stats} refreshKey={refreshKey} />
 
         <section className="grid grid-cols-1 gap-6 lg:grid-cols-3">
           <div className="rounded-xl border border-slate-800 bg-slate-900/60 lg:col-span-2">

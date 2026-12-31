@@ -1,4 +1,4 @@
-import type { Alert, AlertStatus, AttackScenario, DashboardStats, Severity } from "./types";
+import type { Alert, AlertStatus, AttackScenario, DashboardStats, EventType, Severity, TimelineStats } from "./types";
 
 const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
 const WS_URL =
@@ -54,4 +54,24 @@ export async function triggerSimulation(options: {
 
 export function getAlertsWebSocketUrl(): string {
   return `${WS_URL}/ws/alerts`;
+}
+
+export async function fetchTimeline(
+  params: {
+    bucketMinutes: number;
+    buckets: number;
+    anchor: "latest" | "now";
+    eventType?: EventType | "";
+  },
+  signal?: AbortSignal
+): Promise<TimelineStats> {
+  const qs = new URLSearchParams({
+    bucket_minutes: String(params.bucketMinutes),
+    buckets: String(params.buckets),
+    anchor: params.anchor,
+  });
+  if (params.eventType) qs.set("event_type", params.eventType);
+  const res = await fetch(API_URL + "/api/stats/timeline?" + qs.toString(), { signal });
+  if (!res.ok) throw new Error("Failed to fetch timeline (" + res.status + ")");
+  return res.json();
 }
