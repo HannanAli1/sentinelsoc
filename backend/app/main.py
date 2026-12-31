@@ -1,10 +1,14 @@
 from __future__ import annotations
 
+import csv
+import io
 import json
 import os
 from contextlib import asynccontextmanager
+from datetime import datetime, timezone
+from typing import Literal
 
-from fastapi import Depends, FastAPI, HTTPException, Query, WebSocket, WebSocketDisconnect
+from fastapi import Depends, FastAPI, HTTPException, Query, Response, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -195,6 +199,85 @@ def list_alerts(
         stmt = stmt.where(AlertRecord.status == status.value)
     rows = db.execute(stmt).scalars().all()
     return [_alert_record_to_out(r) for r in rows]
+
+
+@app.get("/api/alerts/export")
+def export_alerts(
+    format: Literal["csv", "json"] = Query(default="csv"),
+    severity: Severity | None = Query(default=None),
+    status: AlertStatus | None = Query(default=None),
+    limit: int = Query(default=500, ge=1, le=2000),
+    db: Session = Depends(get_db),
+) -> Response:
+    stmt = select(AlertRecord).order_by(AlertRecord.id.desc()).limit(limit)
+    if severity is not None:
+        stmt = stmt.where(AlertRecord.severity == severity.value)
+    if status is not None:
+        stmt = stmt.where(AlertRecord.status == status.value)
+    rows = db.execute(stmt).scalars().all()
+    alerts = [_alert_record_to_out(r) for r in rows]
+
+    if format == "json":
+        report = {
+            "generated_at": datetime.now(timezone.utc).isoformat(),
+            "total": len(alerts),
+            "filters": {
+                "severity": severity.value if severity else None,
+                "status": status.value if status else None,
+            },
+            "alerts": [a.model_dump(mode="json") for a in alerts],
+        }
+        return Response(
+            content=json.dumps(report, indent=2),
+            media_type="application/json",
+            headers={"Content-Disposition": 'attachment; filename="sentinelsoc-alerts.json"'},
+        )
+
+    buf = io.StringIO()
+    fieldnames = [
+        "id",
+        "event_id",
+        "created_at",
+        "event_type",
+        "severity",
+        "status",
+        "anomaly_score",
+        "source_ip",
+        "dest_ip",
+        "dest_port",
+        "protocol",
+        "username",
+        "reasons",
+        "summary",
+        "message",
+    ]
+    writer = csv.DictWriter(buf, fieldnames=fieldnames)
+    writer.writeheader()
+    for a in alerts:
+        writer.writerow(
+            {
+                "id": a.id,
+                "event_id": a.event_id,
+                "created_at": a.created_at.isoformat(),
+                "event_type": a.event_type.value,
+                "severity": a.severity.value,
+                "status": a.status.value,
+                "anomaly_score": a.anomaly_score,
+                "source_ip": a.source_ip,
+                "dest_ip": a.dest_ip,
+                "dest_port": a.dest_port,
+                "protocol": a.protocol,
+                "username": a.username or "",
+                "reasons": ";".join(a.reasons),
+                "summary": a.summary,
+                "message": a.message,
+            }
+        )
+    return Response(
+        content=buf.getvalue(),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="sentinelsoc-alerts.csv"'},
+    )
 
 
 @app.patch("/api/alerts/{alert_id}", response_model=AlertOut)

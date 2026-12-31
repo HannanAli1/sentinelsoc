@@ -84,3 +84,32 @@ def test_retrain_synthetic_and_ingested_logs(client: TestClient):
     assert synth.status_code == 200
     assert synth.json()["training_source"] == "default_baseline"
     assert synth.json()["training_samples"] == 200
+
+
+def test_export_alerts_csv_and_json_with_filters(client: TestClient):
+    # Empty export works cleanly
+    empty_csv = client.get("/api/alerts/export?format=csv")
+    assert empty_csv.status_code == 200
+    assert "text/csv" in empty_csv.headers["content-type"]
+    assert "sentinelsoc-alerts.csv" in empty_csv.headers["content-disposition"]
+    assert empty_csv.text.strip().startswith("id,event_id,created_at,")
+
+    # Generate attacks so alerts exist
+    client.post("/api/simulate", json={"count": 6, "attack_ratio": 1.0, "scenario": "data_exfiltration"})
+    client.post("/api/simulate", json={"count": 4, "attack_ratio": 1.0, "scenario": "port_scan"})
+
+    # JSON export filtered by critical severity
+    json_res = client.get("/api/alerts/export?format=json&severity=critical")
+    assert json_res.status_code == 200
+    assert "application/json" in json_res.headers["content-type"]
+    assert "sentinelsoc-alerts.json" in json_res.headers["content-disposition"]
+    report = json_res.json()
+    assert report["total"] >= 1
+    assert report["filters"]["severity"] == "critical"
+    assert all(a["severity"] == "critical" for a in report["alerts"])
+
+    # CSV export includes rows
+    csv_res = client.get("/api/alerts/export?format=csv")
+    assert csv_res.status_code == 200
+    lines = [line for line in csv_res.text.splitlines() if line.strip()]
+    assert len(lines) >= 2
