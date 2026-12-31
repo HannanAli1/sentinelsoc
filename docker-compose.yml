@@ -4,10 +4,16 @@ services:
     ports:
       - "8000:8000"
     environment:
-      - DATABASE_URL=sqlite:///./data/sentinelsoc.db
-      - CORS_ORIGINS=http://localhost:5173
+      - DATABASE_URL=${DATABASE_URL:-sqlite:///./data/sentinelsoc.db}
+      - CORS_ORIGINS=${CORS_ORIGINS:-http://localhost:5173}
+      - DEFAULT_CONTAMINATION=${DEFAULT_CONTAMINATION:-0.02}
     volumes:
       - soc_data:/app/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health')"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
 
   frontend:
     build: ./frontend
@@ -19,5 +25,23 @@ services:
     depends_on:
       - backend
 
+  postgres:
+    image: postgres:16-alpine
+    profiles: ["postgres"]
+    environment:
+      - POSTGRES_USER=sentinelsoc
+      - POSTGRES_PASSWORD=sentinelsoc
+      - POSTGRES_DB=sentinelsoc
+    ports:
+      - "5432:5432"
+    volumes:
+      - soc_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sentinelsoc"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
 volumes:
   soc_data:
+  soc_pgdata:
