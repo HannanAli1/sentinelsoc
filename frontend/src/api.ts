@@ -1,4 +1,4 @@
-import type { Alert, AlertStatus, AttackScenario, DashboardStats, EventType, Severity, TimelineStats } from "./types";
+import type { Alert, AlertStatus, AttackScenario, DashboardStats, EventType, LogPage, Severity, TimelineStats } from "./types";
 
 const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
 const WS_URL =
@@ -73,5 +73,33 @@ export async function fetchTimeline(
   if (params.eventType) qs.set("event_type", params.eventType);
   const res = await fetch(API_URL + "/api/stats/timeline?" + qs.toString(), { signal });
   if (!res.ok) throw new Error("Failed to fetch timeline (" + res.status + ")");
+  return res.json();
+}
+
+export async function fetchLogs(
+  params: {
+    page: number;
+    pageSize: number;
+    ip: string;
+    ipScope: "all" | "source" | "destination";
+    eventType: EventType | "";
+    anomaly: "" | "true" | "false";
+    q: string;
+  },
+  signal?: AbortSignal
+): Promise<LogPage> {
+  const qs = new URLSearchParams({
+    page: String(params.page),
+    page_size: String(params.pageSize),
+  });
+  if (params.ip.trim()) {
+    const key = params.ipScope === "source" ? "source_ip" : params.ipScope === "destination" ? "dest_ip" : "ip";
+    qs.set(key, params.ip.trim());
+  }
+  if (params.eventType) qs.set("event_type", params.eventType);
+  if (params.anomaly) qs.set("is_anomaly", params.anomaly);
+  if (params.q.trim()) qs.set("q", params.q.trim());
+  const res = await fetch(API_URL + "/api/logs?" + qs.toString(), { signal });
+  if (!res.ok) throw new Error("Failed to fetch logs (" + res.status + ")");
   return res.json();
 }

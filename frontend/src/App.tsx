@@ -16,6 +16,7 @@ import {
   updateAlertStatus,
 } from "./api";
 import AnalyticsCharts from "./AnalyticsCharts";
+import LogExplorer from "./LogExplorer";
 import type {
   Alert,
   AlertStatus,
@@ -49,6 +50,14 @@ export default function App() {
   const [simulating, setSimulating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
+  const [view, setView] = useState<"overview" | "logs">("overview");
+  const [logVisit, setLogVisit] = useState({ opened: false, key: 0, ip: "" });
+
+  const openView = (next: "overview" | "logs") => {
+    setView(next);
+    if (next === "logs") setLogVisit((prev) => (prev.opened ? prev : { ...prev, opened: true }));
+    document.getElementById("tab-" + next)?.focus();
+  };
 
   const loadData = useCallback(async () => {
     try {
@@ -223,6 +232,38 @@ export default function App() {
           />
         </section>
 
+        <div role="tablist" aria-label="Dashboard views" className="flex gap-1 border-b border-slate-800">
+          {([
+            { id: "overview", label: "Overview" },
+            { id: "logs", label: "Log Explorer" },
+          ] as const).map((tab) => (
+            <button
+              key={tab.id}
+              id={"tab-" + tab.id}
+              type="button"
+              role="tab"
+              aria-selected={view === tab.id}
+              aria-controls={"panel-" + tab.id}
+              tabIndex={view === tab.id ? 0 : -1}
+              onClick={() => openView(tab.id)}
+              onKeyDown={(e) => {
+                if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+                  e.preventDefault();
+                  openView(view === "overview" ? "logs" : "overview");
+                } else if (e.key === "Home" || e.key === "End") {
+                  e.preventDefault();
+                  openView(e.key === "Home" ? "overview" : "logs");
+                }
+              }}
+              className={"-mb-px border-b-2 px-4 py-2 text-sm font-medium " + (view === tab.id ? "border-emerald-400 text-emerald-300" : "border-transparent text-slate-400 hover:text-slate-200")}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        <div id="panel-overview" role="tabpanel" aria-labelledby="tab-overview" hidden={view !== "overview"}>
+          <div className="space-y-6">
         <AnalyticsCharts stats={stats} refreshKey={refreshKey} />
 
         <section className="grid grid-cols-1 gap-6 lg:grid-cols-3">
@@ -353,6 +394,17 @@ export default function App() {
                   </p>
                 </div>
 
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLogVisit((prev) => ({ opened: true, key: prev.key + 1, ip: selected.source_ip }));
+                    setView("logs");
+                  }}
+                  className="w-full rounded-md border border-sky-500/40 bg-sky-500/10 px-2.5 py-1.5 font-medium text-sky-200 hover:bg-sky-500/20"
+                >
+                  Explore source IP logs
+                </button>
+
                 <div className="space-y-2 pt-2">
                   <div className="text-slate-400">Triage Action</div>
                   <div className="flex flex-wrap gap-2">
@@ -384,6 +436,17 @@ export default function App() {
             )}
           </aside>
         </section>
+          </div>
+        </div>
+        {logVisit.opened && (
+          <div id="panel-logs" role="tabpanel" aria-labelledby="tab-logs" hidden={view !== "logs"}>
+            <LogExplorer
+              key={logVisit.key}
+              initialIp={logVisit.ip}
+              refreshKey={view === "logs" ? refreshKey : 0}
+            />
+          </div>
+        )}
       </main>
     </div>
   );

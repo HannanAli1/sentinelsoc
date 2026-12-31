@@ -58,3 +58,35 @@ export interface TimelineStats {
   by_severity: Record<Severity, number>;
   buckets: TimelineBucket[];
 }
+
+export interface LogEvent {
+  id: number;
+  timestamp: string;
+  event_type: EventType;
+  source_ip: string;
+  dest_ip: string;
+  dest_port: number;
+  protocol: string;
+  username: string | null;
+  action: string;
+  status: string;
+  failed_attempts: number;
+  bytes_sent: number;
+  bytes_received: number;
+  packets: number;
+  duration_ms: number;
+  unique_ports_contacted: number;
+  message: string;
+  anomaly_score: number;
+  is_anomaly: boolean;
+  alert_id: number | null;
+  severity: Severity | null;
+}
+
+export interface LogPage {
+  items: LogEvent[];
+  total: number;
+  page: number;
+  page_size: number;
+  total_pages: number;
+}
