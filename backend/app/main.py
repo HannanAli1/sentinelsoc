@@ -9,6 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.analytics import router as analytics_router, to_utc
 from app.database import AlertRecord, LogEventRecord, get_db, init_db
 from app.detector import AnomalyDetector
 from app.generator import generate_batch
@@ -44,6 +45,8 @@ app = FastAPI(
     version="0.1.0",
     lifespan=lifespan,
 )
+
+app.include_router(analytics_router)
 
 cors_origins = [
     origin.strip()
@@ -86,7 +89,7 @@ async def _process_events(events: list[LogEventIn], db: Session) -> IngestRespon
     for ev in events:
         detection = detector.score(ev)
         log_row = LogEventRecord(
-            timestamp=ev.timestamp,
+            timestamp=to_utc(ev.timestamp),
             event_type=ev.event_type.value,
             source_ip=ev.source_ip,
             dest_ip=ev.dest_ip,

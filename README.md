@@ -87,13 +87,17 @@ npm run dev
 | :--- | :--- | :--- |
 | `GET` | `/api/health` | Service health check and model readiness |
 | `POST` | `/api/logs` | Ingest one or more auth/network log events and score for anomalies |
+| `GET` | `/api/logs` | Browse stored logs, newest first, with `page` and `page_size` (max 100). Filter by `ip` (source or destination), `source_ip`, `dest_ip`, `event_type`, `is_anomaly`, `q` (message, username, action), and `start` / `end` |
 | `POST` | `/api/simulate` | Generate and ingest synthetic traffic with configurable attack ratio |
 | `GET` | `/api/alerts` | List alerts with optional `severity`, `status`, and `limit` filters |
 | `PATCH` | `/api/alerts/{id}` | Update alert triage status (`open`, `acknowledged`, `resolved`, `false_positive`) |
 | `GET` | `/api/stats` | Aggregate metrics (total logs, open alerts, severity breakdown, anomaly rate) |
+| `GET` | `/api/stats/timeline` | Events and alerts in UTC time buckets. Accepts `bucket_minutes`, `buckets` (number of buckets), `event_type`, `anchor` (`latest` event by default, or `now`), and an explicit `end` |
 | `WS` | `/ws/alerts` | Real-time WebSocket stream of newly detected anomalies |
 
 ---
+
+The timeline ends by default at the latest stored event, because simulated events are spread across the UTC day and may have timestamps later than the current time. Both events and alerts are bucketed by event timestamp. Empty buckets are returned with zero counts.
 
 ## Roadmap
 
