@@ -1,21 +1,26 @@
-import { useCallback, useEffect, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useState } from "react";
 import {
   Activity,
   AlertTriangle,
   CheckCircle2,
+  Download,
   Play,
   Radio,
   ShieldAlert,
   ShieldCheck,
+  SlidersHorizontal,
 } from "lucide-react";
 import {
   fetchAlerts,
   fetchStats,
   getAlertsWebSocketUrl,
+  getExportAlertsUrl,
   triggerSimulation,
   updateAlertStatus,
 } from "./api";
-import AnalyticsCharts from "./AnalyticsCharts";
+import ModelSettingsModal from "./ModelSettingsModal";
+
+const AnalyticsCharts = lazy(() => import("./AnalyticsCharts"));
 import LogExplorer from "./LogExplorer";
 import type {
   Alert,
@@ -52,6 +57,7 @@ export default function App() {
   const [refreshKey, setRefreshKey] = useState(0);
   const [view, setView] = useState<"overview" | "logs">("overview");
   const [logVisit, setLogVisit] = useState({ opened: false, key: 0, ip: "" });
+  const [modelOpen, setModelOpen] = useState(false);
 
   const openView = (next: "overview" | "logs") => {
     setView(next);
@@ -192,6 +198,14 @@ export default function App() {
             </button>
             <button
               type="button"
+              onClick={() => setModelOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-700"
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5 text-emerald-400" />
+              Model
+            </button>
+            <button
+              type="button"
               disabled={simulating}
               onClick={() => handleSimulate("data_exfiltration", 0.5)}
               className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-1.5 text-xs font-medium text-rose-200 hover:bg-rose-500/20 disabled:opacity-50"
@@ -264,7 +278,9 @@ export default function App() {
 
         <div id="panel-overview" role="tabpanel" aria-labelledby="tab-overview" hidden={view !== "overview"}>
           <div className="space-y-6">
-        <AnalyticsCharts stats={stats} refreshKey={refreshKey} />
+        <Suspense fallback={<div className="h-64 animate-pulse rounded-xl border border-slate-800 bg-slate-900/50" />}>
+          <AnalyticsCharts stats={stats} refreshKey={refreshKey} />
+        </Suspense>
 
         <section className="grid grid-cols-1 gap-6 lg:grid-cols-3">
           <div className="rounded-xl border border-slate-800 bg-slate-900/60 lg:col-span-2">
@@ -283,6 +299,22 @@ export default function App() {
                   <option value="medium">Medium</option>
                   <option value="low">Low</option>
                 </select>
+                <a
+                  href={getExportAlertsUrl({ format: "csv", severity: severityFilter, status: statusFilter })}
+                  download="sentinelsoc-alerts.csv"
+                  className="inline-flex items-center gap-1 rounded-md border border-slate-700 bg-slate-950 px-2.5 py-1 text-xs text-slate-200 hover:bg-slate-800"
+                >
+                  <Download className="h-3 w-3" />
+                  CSV
+                </a>
+                <a
+                  href={getExportAlertsUrl({ format: "json", severity: severityFilter, status: statusFilter })}
+                  download="sentinelsoc-alerts.json"
+                  className="inline-flex items-center gap-1 rounded-md border border-slate-700 bg-slate-950 px-2.5 py-1 text-xs text-slate-200 hover:bg-slate-800"
+                >
+                  <Download className="h-3 w-3" />
+                  JSON
+                </a>
                 <select
                   aria-label="Filter by status"
                   value={statusFilter}
@@ -448,6 +480,7 @@ export default function App() {
           </div>
         )}
       </main>
+      <ModelSettingsModal open={modelOpen} onClose={() => setModelOpen(false)} />
     </div>
   );
 }

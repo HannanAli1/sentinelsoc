@@ -90,3 +90,18 @@ export interface LogPage {
   page_size: number;
   total_pages: number;
 }
+
+export type TrainingSource = "untrained" | "default_baseline" | "ingested_logs";
+
+export interface ModelConfig {
+  contamination: number;
+  n_estimators: number;
+  is_trained: boolean;
+  trained_at: string | null;
+  training_samples: number;
+  training_source: TrainingSource;
+}
+
+export interface ModelRetrainResponse extends ModelConfig {
+  message: string;
+}
